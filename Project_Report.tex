@@ -1,0 +1,113 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{setspace}
+\usepackage{fancyhdr}
+
+\geometry{top=1in, bottom=1in, left=1in, right=1in}
+\setstretch{1.15} % Adds a bit of spacing for readability
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{Hyderabad Metro Routing System}
+\cfoot{\thepage}
+
+\title{
+    \vspace*{2cm}
+    \Huge \textbf{Hyderabad Metro Routing System} \\
+    \vspace{0.5cm}
+    \Large \textbf{A Comprehensive C++ Simulation and Algorithm Implementation} \\
+    \vspace{1.5cm}
+    \large \textit{Project Documentation \& Technical Report} \\
+    \vspace{2cm}
+}
+\author{\textbf{Developer \& Architect}}
+\date{\vspace{1cm}\today}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+\newpage
+
+\section*{Abstract}
+The Hyderabad Metro Routing System is a robust, modular C++ console application designed to simulate the operational, logistical, and passenger-facing aspects of a modern rapid transit network. By leveraging advanced data structures and graph algorithms, the system calculates optimal paths across a sprawling 57-station network. Beyond basic shortest-path calculations, this project encompasses dynamic operational constraints such as peak-hour headways, technical snags, administrative station closures, and a fully functional Smart Card wallet ecosystem with File I/O persistence. This document details the architectural design, algorithmic implementation, and core modules that power the simulation.
+
+\newpage
+\tableofcontents
+\newpage
+
+\section{Introduction}
+\subsection{Background}
+Modern urban transit networks are highly complex systems that require real-time dynamic routing. Passengers require not just the shortest path, but the most efficient path taking into account train schedules, peak hours, and line transfers. The Hyderabad Metro, comprising the Red, Green, and Blue lines, serves as the perfect model for this simulation due to its interconnected nature and multi-line interchange stations (such as Ameerpet and MGBS).
+
+\subsection{Problem Statement}
+The objective of this project is to build an enterprise-level routing application that goes beyond simple graph traversal. The system must account for edge cases such as misspelled user inputs, variable travel times based on time-of-day, and sudden administrative disruptions. Furthermore, it must simulate the financial backend of a transit system, including ticket generation, fare calculation, and a persistent Smart Card ecosystem.
+
+\section{System Architecture}
+The software is built using a highly modular, multi-file C++ architecture, ensuring separation of concerns and maintainability.
+\begin{itemize}
+    \item \textbf{\texttt{metro.hpp}:} The central header file containing all external variable declarations, constants (such as peak hours and penalties), and data structures (e.g., \texttt{StationAmenities}, \texttt{TicketRecord}).
+    \item \textbf{\texttt{main.cpp}:} Handles the user interface, central event loop, and menu navigation.
+    \item \textbf{\texttt{graph\_formulation.cpp}:} Defines the 57-node graph, mapping string-based station names to integer IDs for algorithmic processing.
+    \item \textbf{\texttt{dijkshtras\_algorithm.cpp}:} Contains the core pathfinding logic.
+    \item \textbf{\texttt{Interface.cpp} / \texttt{utils.cpp}:} Handles fuzzy string matching, time calculations, and console output formatting.
+    \item \textbf{\texttt{schedule.cpp}, \texttt{wallet.cpp}, \texttt{ticketing.cpp}:} Manage the real-time constraints, persistent data storage, and fare economics.
+\end{itemize}
+
+\section{Core Algorithms}
+\subsection{Dijkstra's Algorithm with Dynamic Weighting}
+The backbone of the routing engine is an advanced implementation of Dijkstra's algorithm. The 57-station network is represented as an adjacency matrix (\texttt{double graph[57][57]}).
+
+To ensure optimal performance, the algorithm utilizes a \textit{Priority Queue} (\texttt{std::priority\_queue}), resulting in a time complexity of $O((V + E) \log V)$, where $V$ is the number of vertices and $E$ is the number of edges. 
+
+Unlike standard implementations, this algorithm dynamically adjusts edge weights during traversal:
+\begin{itemize}
+    \item \textbf{Transfer Penalties:} If a user selects the "Fewest Transfers" routing preference, the algorithm injects an artificial weight penalty whenever it detects a transition between different Metro lines (e.g., moving from the Red Line to the Blue Line). This coerces the pathfinder to favor single-line journeys even if the total geographical distance is marginally longer.
+    \item \textbf{Infinite Resistance on Closures:} The algorithm checks the global \texttt{station\_closed} array. If an administrator has flagged a station as closed, the algorithm actively bypasses that node, simulating real-world re-routing.
+\end{itemize}
+
+\subsection{Levenshtein Distance (Dynamic Programming)}
+To ensure a robust user experience, the system does not crash or fail when a user misspells a station name. Instead, it utilizes the Levenshtein Distance algorithm, implemented via a 2D Dynamic Programming matrix.
+If a user inputs \textit{"Jublee Hils"}, the algorithm calculates the minimum number of single-character edits (insertions, deletions, or substitutions) required to match an existing station, successfully auto-suggesting \textit{"Jubilee\_Hills\_Checkpost"}. This significantly enhances the fault tolerance of the command-line interface.
+
+\section{Core Modules and Functionality}
+
+\subsection{Smart Card \& Wallet Ecosystem}
+To simulate modern transit payments, the software includes a persistent Smart Card backend.
+\begin{itemize}
+    \item \textbf{Persistence via File I/O:} Balances and Card IDs are securely saved to \texttt{smartcards.txt}. When the application launches, this data is loaded into a C++ \texttt{std::map}, ensuring data persists across application restarts.
+    \item \textbf{Tap-In / Tap-Out Mechanics:} The system enforces minimum balance requirements for entry. During tap-out, the system calculates the distance traveled and deducts the exact fare.
+    \item \textbf{Penalty Enforcement:} The system tracks the \texttt{entry\_time}. If a user overstays the 120-minute limit inside the paid area, an overstay penalty is automatically deducted.
+\end{itemize}
+
+\subsection{Ticketing and Fare Dynamics}
+The fare calculation engine accurately mimics official transit slabs, utilizing step-functions to determine price based on kilometers traveled. 
+\begin{itemize}
+    \item \textbf{Student Passes:} Students receive a simulated 30\% discount on base fares.
+    \item \textbf{Tourist Passes:} Offers an unlimited day pass for a flat fee.
+    \item \textbf{Return Tickets:} Provides a dynamic multiplier, offering a cheaper alternative to buying two single-journey tickets.
+\end{itemize}
+
+\subsection{Time and Operational Realism}
+The simulation is deeply integrated with the host machine's system clock via the \texttt{<ctime>} library.
+\begin{itemize}
+    \item \textbf{Peak Hours:} Headways (time between trains) automatically adjust based on rush hours (7 AM - 10 AM, 5 PM - 8 PM). Travel times are dynamically inflated during these windows to simulate congestion.
+    \item \textbf{Operating Hours:} The routing engine checks if the current time falls within the 6:00 AM to 11:00 PM operating window, rejecting queries if the system is closed.
+\end{itemize}
+
+\subsection{Administrative Disruption Dashboard}
+The software features a hidden administrative panel accessed via a secure password login. 
+\begin{itemize}
+    \item Administrators can simulate real-world chaos by triggering "Technical Snags" on specific lines, adding flat minute delays to all journeys utilizing that line.
+    \item Specific stations can be shut down entirely, forcing the Dijkstra algorithm to calculate alternative paths on the fly.
+\end{itemize}
+
+\section{Conclusion}
+The Hyderabad Metro Routing System represents a highly capable, scalable, and modular software engineering project. By successfully synthesizing complex graph algorithms with practical data management (File I/O), dynamic programming (fuzzy matching), and real-world business logic (fare slabs, operational hours, smart cards), the application serves as a prime example of an enterprise-ready simulation. The codebase is designed with extensibility in mind, allowing for future integration of SQL databases or Graphical User Interfaces (GUI) with minimal refactoring to the core algorithmic engine.
+
+\end{document}

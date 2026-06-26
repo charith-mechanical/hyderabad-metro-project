@@ -1,9 +1,22 @@
 #include "metro.hpp"
 
-// Define the global trackers
+// ---------------------------------------------------------
+// Core globals (original)
+// ---------------------------------------------------------
 map<int, double> mp;
 vector<string> search_history;
-int total_fare_collected = 0; // Tracks total fare collected across all tickets printed in the session
+int total_fare_collected = 0;
+
+// ---------------------------------------------------------
+// NEW globals for this feature set
+// ---------------------------------------------------------
+map<string, double> smartcard_balances;
+map<string, ActiveJourney> active_journeys;
+StationAmenities station_amenities[57];
+
+vector<TicketRecord> ticket_log;
+int tickets_sold_count = 0;
+map<string, int> route_popularity;
 
 string getCurrentTime() {
     time_t now = time(0);
@@ -29,7 +42,7 @@ double getETA(double distance_km, int stops) {
 // Official HMRL fare slabs (revised chart effective 24 May 2025).
 // Source-verified: Rs.11 (<=2km), 17 (2-4km), 28 (4-6km), 37 (6-9km),
 // 47 (9-12km), 51 (12-15km), 56 (15-18km), 61 (18-21km), 65 (21-24km),
-// 69 (beyond 24km). Replaces the earlier placeholder slab table.
+// 69 (beyond 24km).
 int getFare(double distance_km) {
     if (distance_km <= 2.0)  return 11;
     if (distance_km <= 4.0)  return 17;
@@ -57,7 +70,6 @@ int levenshteinDist(string word1, string word2) {
     return dp[m][n];
 }
 
-// Helper for case-insensitive matching to improve user experience
 static string toLowerCopy(const string& s) {
     string out = s;
     transform(out.begin(), out.end(), out.begin(), [](unsigned char c){ return tolower(c); });
@@ -67,8 +79,7 @@ static string toLowerCopy(const string& s) {
 bool validateStation(string& stationName) {
     if (code.count(stationName)) return true;
 
-    // Check case-insensitively first to allow minor formatting differences.
-    // If an exact case-insensitive match isn't found, we'll fall back to fuzzy matching.
+    // Case-insensitive exact match before falling back to fuzzy matching.
     string lowerInput = toLowerCopy(stationName);
     for (auto const& pair : code) {
         if (toLowerCopy(pair.first) == lowerInput) {
@@ -122,7 +133,7 @@ void generateTicket(string src, string dst, double distance, int stops, int eta_
     if (!ticket) return;
 
     int fare = getFare(distance);
-    total_fare_collected += fare; // Update session total
+    total_fare_collected += fare;
 
     ticket << "======================================\n";
     ticket << "      HYDERABAD METRO TICKET          \n";

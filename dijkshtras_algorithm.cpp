@@ -27,7 +27,7 @@ vector<int> dijk(int src, bool avoid_transfers) {
         vis.insert(curr.second);
 
         for(int i = 0; i < total_stations; i++) {
-            // A closed station cannot be used for transit
+            // A closed station accepts no traffic, in either direction.
             if (station_closed[i]) continue;
 
             if(graph[curr.second][i] > 0.0 && !vis.count(i)) {

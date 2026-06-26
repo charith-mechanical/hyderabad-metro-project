@@ -4,7 +4,8 @@ const int total_stations = 57;
 string stations[57];
 map<string, int> code;
 double graph[57][57];
-bool station_closed[57] = {false}; // Tracks administrative closures/disruptions for each station
+bool station_closed[57] = {false};
+bool line_snag[3] = {false, false, false}; // RED, GREEN, BLUE technical-snag flags
 
 void map_code() {
     // Initialize empty graph
@@ -13,6 +14,7 @@ void map_code() {
             graph[i][j] = 0.0;
         station_closed[i] = false; // reset disruption state on every (re)load
     }
+    line_snag[0] = line_snag[1] = line_snag[2] = false;
 
     // --- RED LINE (0 to 26) ---
     string red_line[] = {"Miyapur", "JNTU_College", "KPHB_Colony", "Kukatpally", "Balanagar", "Moosapet",
@@ -58,8 +60,17 @@ string getLine(int id) {
     return "UNKNOWN";
 }
 
+// Numeric line index used to index line_snag[] and for fast comparisons.
+int getLineIndex(int id) {
+    if (id >= 0 && id <= 26) return 0;  // RED
+    if (id >= 27 && id <= 34) return 1; // GREEN
+    if (id >= 35 && id <= 56) return 2; // BLUE
+    return -1;
+}
+
 double getActualDistance(vector<int>& path) {
-    // Prevent underflow if path is empty
+    // path.size() is unsigned (size_t). If path is empty, path.size() - 1
+    // underflows to a huge number and the loop below reads out of bounds.
     if (path.size() < 2) return 0.0;
 
     double dist = 0.0;
@@ -67,4 +78,15 @@ double getActualDistance(vector<int>& path) {
         dist += graph[path[i]][path[i+1]];
     }
     return dist;
+}
+
+// Counts how many line changes occur along a path (used for the
+// transfer-walk-time penalty in schedule.cpp).
+int countTransfers(vector<int>& path) {
+    if (path.size() < 2) return 0;
+    int transfers = 0;
+    for (size_t i = 0; i + 1 < path.size(); i++) {
+        if (getLine(path[i]) != getLine(path[i+1])) transfers++;
+    }
+    return transfers;
 }
